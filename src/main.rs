@@ -493,7 +493,7 @@ fn run_ui(entries: &[FlatEntry]) -> io::Result<Option<PathBuf>> {
 
             f.render_widget(Clear, popup_area);
             let block = Block::default()
-                .title(" 🦘 djump ")
+                .title(" 🦘 ")
                 .borders(Borders::ALL)
                 .border_style(Style::default().fg(Color::Blue));
             let paragraph = Paragraph::new(lines).block(block);
