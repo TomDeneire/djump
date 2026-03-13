@@ -1,0 +1,12 @@
+[package]
+name = "djump"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+crossterm = "0.28"
+ratatui = "0.29"
+
+[profile.release]
+opt-level = 3
+lto = true
