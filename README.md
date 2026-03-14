@@ -13,6 +13,7 @@ A fast, minimal TUI tool written in Rust that shows a tree of directories around
 - 🧠 **Frecency ranking** — directories you jump to often get the most accessible keys
 - 🔍 **Filter mode** — press `/` to fuzzy-filter the tree, with highlighted matches
 - 📐 **Dynamic levelling** — intelligently decides how many levels up/down to show (capped at 25 entries), prioritizing the most relevant directions
+- 🌍 **Keyboard layout aware** — auto-detects QWERTY/AZERTY from your system, or set `DJUMP_LAYOUT` to override
 - ⚡ **Fast** — built in Rust with release-mode LTO, launches instantly
 
 ## 📦 Installation
@@ -58,6 +59,16 @@ Press `/` to start typing. The tree filters down to matching entries using fuzzy
 ### 🧠 Frecency
 
 Every jump is recorded in `~/.local/share/djump/history.json`. Directories you visit frequently and recently get higher scores, and the most accessible keys are assigned to them first. Frecent directories are highlighted in cyan.
+
+### 🌍 Keyboard layout
+
+djump auto-detects your keyboard layout at startup by reading `/etc/default/keyboard` or `/etc/vconsole.conf`. AZERTY layouts (Belgian, French) get home-row-optimized key assignments that match the physical key positions.
+
+To override detection, set the `DJUMP_LAYOUT` environment variable:
+
+```bash
+export DJUMP_LAYOUT=azerty  # or: qwerty
+```
 
 ## 🏗️ How it works
 

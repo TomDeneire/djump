@@ -18,10 +18,58 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const KEYS: &[char] = &[
-    'h', 'j', 'k', 'l', 'a', 's', 'd', 'f', 'g', ';', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o',
-    'p', 'z', 'x', 'c', 'v', 'b', 'n', 'm', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+// Key orders by keyboard layout, sorted by physical accessibility (home row first).
+const KEYS_QWERTY: &[char] = &[
+    'h', 'j', 'k', 'l', 'a', 's', 'd', 'f', 'g', ';', // home row
+    'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',       // top row (no q — quit)
+    'z', 'x', 'c', 'v', 'b', 'n', 'm',                   // bottom row
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
 ];
+
+const KEYS_AZERTY: &[char] = &[
+    'h', 'j', 'k', 'l', 's', 'd', 'f', 'g', 'm',        // home row (no q — quit)
+    'a', 'z', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',   // top row
+    'w', 'x', 'c', 'v', 'b', 'n',                         // bottom row
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+];
+
+fn detect_keys() -> &'static [char] {
+    // 1. Manual override via env var
+    if let Ok(layout) = env::var("DJUMP_LAYOUT") {
+        match layout.to_lowercase().as_str() {
+            "azerty" => return KEYS_AZERTY,
+            "qwerty" => return KEYS_QWERTY,
+            _ => {}
+        }
+    }
+
+    // 2. Try /etc/default/keyboard (Debian/Ubuntu)
+    if let Ok(contents) = fs::read_to_string("/etc/default/keyboard") {
+        for line in contents.lines() {
+            if let Some(val) = line.trim().strip_prefix("XKBLAYOUT=") {
+                let primary = val.trim_matches('"').to_lowercase();
+                let primary = primary.split(',').next().unwrap_or("");
+                if matches!(primary, "be" | "fr") {
+                    return KEYS_AZERTY;
+                }
+            }
+        }
+    }
+
+    // 3. Try /etc/vconsole.conf (Fedora/Arch)
+    if let Ok(contents) = fs::read_to_string("/etc/vconsole.conf") {
+        for line in contents.lines() {
+            if let Some(val) = line.trim().strip_prefix("KEYMAP=") {
+                let val = val.trim_matches('"').to_lowercase();
+                if val.starts_with("be") || val.starts_with("fr") {
+                    return KEYS_AZERTY;
+                }
+            }
+        }
+    }
+
+    KEYS_QWERTY
+}
 
 // ── Frecency ──────────────────────────────────────────────
 
@@ -261,7 +309,7 @@ fn flatten_tree(node: &TreeNode, prefix: &str, is_last: bool, is_root: bool) -> 
 }
 
 /// Assign keys based on frecency: highest-scored entries get the most accessible keys.
-fn assign_keys(entries: &mut [FlatEntry], history: &History) {
+fn assign_keys(entries: &mut [FlatEntry], history: &History, keys: &[char]) {
     // Compute frecency scores
     for entry in entries.iter_mut() {
         let key = entry.path.to_string_lossy().to_string();
@@ -281,8 +329,8 @@ fn assign_keys(entries: &mut [FlatEntry], history: &History) {
 
     // Assign keys in order of accessibility to highest-frecency entries
     for (key_idx, (entry_idx, _)) in jumpable.iter().enumerate() {
-        if key_idx < KEYS.len() {
-            entries[*entry_idx].key = Some(KEYS[key_idx]);
+        if key_idx < keys.len() {
+            entries[*entry_idx].key = Some(keys[key_idx]);
         }
     }
 }
@@ -561,10 +609,11 @@ fn run_ui(entries: &[FlatEntry]) -> io::Result<Option<PathBuf>> {
 fn main() {
     let cwd = env::current_dir().expect("cannot determine current directory");
     let history = load_history();
+    let keys = detect_keys();
 
     let tree = build_tree(&cwd);
     let mut entries = flatten_tree(&tree, "", true, true);
-    assign_keys(&mut entries, &history);
+    assign_keys(&mut entries, &history, keys);
 
     if entries.len() <= 1 {
         eprintln!("No directories to jump to.");
